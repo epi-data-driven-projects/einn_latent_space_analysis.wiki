@@ -20,13 +20,13 @@ A következőkben az EINN (Epidemiologically-Informed Neural Networks) algoritmu
 *   $\mathcal{X} \in \mathbb{R}^{B \times N \times d_x}$: A megfigyelt idősorok.
 *   $\mathcal{Y} \in \mathbb{R}^{B \times N \times 1}$: A járványügyi célváltozó (pl. halálozás) normalizált megfigyelése.
 
-_Megjegyzés: Az EINN célja alapjvetően az, hogy valós idejű előrejelzést tudjon adni és ebben az esetben érdemes beállítani valamekkora $B$ értéket, azonban a mi esetünkben elég az, ha $B= 1$._
+_Megjegyzés: Az EINN célja alapjvetően az, hogy valós idejű előrejelzést tudjon adni és ebben az esetben érdemes beállítani valamekkora $B$ értéket, azonban a mi esetünkben elég az, ha_ $B= 1$.
 
 ## A használt neurális hálózatok architektúrája
 
 Definiáljuk a keretrendszert alkotó neurális hálózatok felépítését.
 
-1.  *Time Modul* ($f\_{\textrm{time}}$): Ez a komponens egy MLP (Multilayer Perceptron) neurális hálózat. A bemeneti $t \in R$ idő Fourier-transzformációja után a jel áthalad négy teljesen összekötött (fully connected) lineáris rétegen. A rejtett rétegek dimenziója 40, mielőtt egy 20 dimenziós kimeneti szűkületet érne el ($e_t$). A nemlinearitást minden rejtett réteg után hiperbolikus tangens ($\tanh$) aktivációs függvények biztosítják.
+1.  *Time Modul* ($f\_{\textrm{time}}$): Ez a komponens egy MLP (Multilayer Perceptron) neurális hálózat. A bemeneti $t \in \mathbb{R}$ idő Fourier-transzformációja után a jel áthalad négy teljesen összekötött (fully connected) lineáris rétegen. A rejtett rétegek dimenziója 40, mielőtt egy 20 dimenziós kimeneti szűkületet érne el ($e_t$). A nemlinearitást minden rejtett réteg után hiperbolikus tangens ($\tanh$) aktivációs függvények biztosítják.
     - Leképezés: $f\_{\textrm{time}}: \mathbb{R}^{B \times N \times 1} \rightarrow \mathbb{R}^{B \times N \times 20}$
 
 ÁBRA!
@@ -38,7 +38,7 @@ Definiáljuk a keretrendszert alkotó neurális hálózatok felépítését.
 
 ÁBRA!
 
-3.  *Output Modul* ($g\_{\textrm{out}}$): Egy közös, megosztott súlyú MLP neurális hálózat, amely összeköti a fenti két modult az ODE állapotokkal. Ez négy előrecsatolt (feedforward) lineáris réteget tartalmaz, amely a 20 dimenziós bemenetet fokozatosan 40, majd a végén az $d_s$ (5) (itt nincs egy kokatenáció valahol?(?)) dimenziós állapottérre képezi le ($s_t$), a köztes lépéseknél $\tanh$ aktivációs függvényeket használva. 
+3.  *Output Modul* ($g\_{\textrm{out}}$): Egy közös, megosztott súlyú MLP neurális hálózat, amely összeköti a fenti két modult az ODE állapotokkal. Ez négy előrecsatolt (feedforward) lineáris réteget tartalmaz, amely a 20 dimenziós bemenetet fokozatosan 40, majd a végén az $d_s$ (5) dimenziós állapottérre képezi le ($s_t$), a köztes lépéseknél $\tanh$ aktivációs függvényeket használva. 
 
 NAGY ÁBRA + ELLENŐRZÉS
 
@@ -52,7 +52,7 @@ Mivel a hálózatok (spektrális torzítás miatt) alacsony dimenziós bemenetek
 
 $$\Gamma(t) = [\sin(2\pi \cdot t \cdot \mathbf{B}\_{\textrm{gauss}}^T) || \cos(2\pi \cdot t \cdot \mathbf{B}\_{\textrm{gauss}}^T)] \in \mathbb{R}^{B \times N \times 40}$$
 
-(Ahol a $||$ operátor a tenzorok utolsó(?) dimenziója mentén történő konkatenációját jelöli, így a $20 + 20$ dimenzióból $40$ lesz.)
+(Ahol a $||$ operátor a tenzorok utolsó (`dim=-1`) dimenziója mentén történő konkatenációját jelöli, így a $20 + 20$ dimenzióból $40$ lesz.)
 
 Ezt a kiterjesztett jelet az $f\_{\textrm{time}}$ MLP rétegei egy látens beágyazássá sűrítik, majd a $g\_{\textrm{out}}$ modul előállítja a fizikai állapotokat:
 
@@ -141,7 +141,7 @@ _Fontos, hogy az első két fázis valójában "egybetartozik", vagyis miután l
 *   Aktív modulok: A teljes architektúra ($f\_{\textrm{time}}, f\_{\textrm{feat}}, g\_{\textrm{out}}$).
 * Aktív veszteségfüggvények: $\mathcal{L}\_{\textrm{data}}^T, \mathcal{L}\_{\textrm{aux}}, \mathcal{L}^{\textrm{mono}}, \mathcal{L}\_{\textrm{ODE}}^T, \mathcal{L}\_{\textrm{ODE}}^{T, \textrm{future}} \mathcal{L}\_{\textrm{param}}, \mathcal{L}\_{\textrm{data}}^F, \mathcal{L}\_{\textrm{KD}}^{\textrm{target}}, \mathcal{L}\_{\textrm{KD}}^{\textrm{emb}}$
 
-(A Feature Modul bekapcsolódik az optimalizációba. A modell minimalizálja az $\mathcal{L}\_{\textrm{data}}^F$ hibát, és elkezdi összehúzni a két látens teret a Tudástranszfer (Knowledge Distillation) veszteséggel ($\mathcal{L}\_{\textrm{KD}}^{\textrm{target}}$). (Tehát itt a $\mathcal{L}\_{\textrm{ODE}}^F$ veszteségfüggvényen kívül mindegyik benne van a célfüggvényben))(?)
+(A Feature Modul bekapcsolódik az optimalizációba. A modell minimalizálja az $\mathcal{L}\_{\textrm{data}}^F$ hibát, és elkezdi összehúzni a két látens teret a Tudástranszfer (Knowledge Distillation) veszteséggel ($\mathcal{L}\_{\textrm{KD}}^{\textrm{target}}$). (Tehát itt a $\mathcal{L}\_{\textrm{ODE}}^F$ veszteségfüggvényen kívül mindegyik benne van a célfüggvényben))
 
 ### IV. Fázis: Gradiens illesztés finomhangolása (Output Layer + ODE Params)
 *   Aktív modulok: Csak a $g\_{\textrm{out}}$.
@@ -155,6 +155,6 @@ Amikor az optimalizációs ciklusok véget érnek, a teljes architektúra $\math
 
 ### Az előrejelzés folyamata:
 
-1. A múltbeli, zajos szintetikus adatokat ($\mathcal{X}$) a hálózat átvezeti az Encoderen. A kinyert kontextusvektort, valamint az előrejelzési intervallumnak megfelelő jövőbeli időpontokat a Decoder kapja meg bemenetként(?), amely előállítja a jövőbeli látens beágyazást ($\mathbf{e}\_{\text{future}}^F$).
+1. A múltbeli, zajos szintetikus adatokat ($\mathcal{X}$) a hálózat átvezeti az Encoderen. A kinyert kontextusvektort, valamint az előrejelzési intervallumnak megfelelő jövőbeli időpontokat a Decoder kapja meg bemenetként, amely előállítja a jövőbeli látens beágyazást ($\mathbf{e}\_{\text{future}}^F$).
 2. A beágyazás áthalad a finomhangolt, megosztott $g\_{\textrm{out}}$ modulon, amely legenerálja a jövőbeli ODE állapotokat ($\mathbf{s}\_{\textrm{future}}^F$).
-3. Mivel a hálózat a transzformált $\tilde{t}$ és a normalizált $Z$-score terében dolgozik, az utolsó lépés az inverz skálázás (inverz transzformáció), amely a $\mathbf{s}\_{\textrm{future}}^F$ normalizált kimenetét visszavetíti az eredeti nagyságrendű, interpretálható esetszámokká. Az időpontok nincsenek visszaskálázva.(me mé?)
+3. Mivel a hálózat a transzformált $\tilde{t}$ és a normalizált $Z$-score terében dolgozik, az utolsó lépés az inverz skálázás (inverz transzformáció), amely a $\mathbf{s}\_{\textrm{future}}^F$ normalizált kimenetét visszavetíti az eredeti nagyságrendű, interpretálható esetszámokká. (Az időpontok nincsenek visszaskálázva.)
