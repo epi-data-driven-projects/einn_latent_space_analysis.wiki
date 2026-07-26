@@ -20,7 +20,7 @@ A következőkben az EINN (Epidemiologically-Informed Neural Networks) algoritmu
 *   $\mathcal{X} \in \mathbb{R}^{B \times N \times d_x}$: A megfigyelt idősorok.
 *   $\mathcal{Y} \in \mathbb{R}^{B \times N \times 1}$: A járványügyi célváltozó (pl. halálozás) normalizált megfigyelése.
 
-_Megjegyzés: Az EINN célja alapjvetően az, hogy valós idejű előrejelzést tudjon adni és ebben az esetben érdemes beállítani valamekkora $B$ értéket, azonban a mi esetünkben elég az, ha_ $B= 1$.
+Megjegyzés: Az EINN célja alapjvetően az, hogy valós idejű előrejelzést tudjon adni és ebben az esetben érdemes beállítani valamekkora $B$ értéket, azonban a mi esetünkben elég az, ha $B= 1$.
 
 ## A használt neurális hálózatok architektúrája
 
