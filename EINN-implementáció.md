@@ -88,11 +88,11 @@ Minden neurális modul ősosztálya.
 
 * `FeatureModule` (öröklődik a `BaseNeuralNetwork`-ből):
     * `encode(X: torch.Tensor) -> torch.Tensor`: A GRU és Attention rétegek futtatása. Kimenet: $\mathbf{h}$ kontextusvektor.
-    * `decode(h: torch.Tensor, t: torch.Tensor) -> torch.Tensor`: A Decoder GRU futtatása a kontextusból indulva az adott időlépésekre. Kimenet: $\mathbf{e}_t^F$.
+    * `decode(h: torch.Tensor, t: torch.Tensor) -> torch.Tensor`: A Decoder GRU futtatása a kontextusból indulva az adott időlépésekre. Kimenet: $\mathbf{e}\_t^F$.
     * `forward(X: torch.Tensor, t: torch.Tensor) -> torch.Tensor`: Futtatja az `encode`-ot, majd a `decode`-ot.
 
 * `OutputModule` (öröklődik a `BaseNeuralNetwork`-ből):
-    * `forward(e: torch.Tensor) -> torch.Tensor`: A beágyazást (akár $\mathbf{e}_t$, akár $\mathbf{e}_t^F$) átengedi a megosztott MLP rétegeken. Kimenet: $\mathbf{s}_t$ (vagy $\mathbf{s}_t^F$).
+    * `forward(e: torch.Tensor) -> torch.Tensor`: A beágyazást (akár $\mathbf{e}\_t$, akár $\mathbf{e}\_t^F$) átengedi a megosztott MLP rétegeken. Kimenet: $\mathbf{s}\_t$ (vagy $\mathbf{s}\_t^F$).
 
 * `NetworkBuilder`:
     * `build_networks() -> dict`: Példányosítja a `TimeModule`, `FeatureModule` és `OutputModule` osztályokat a konfiguráció alapján, majd visszatér velük egy dictionary-ben.
@@ -106,6 +106,7 @@ Minden neurális modul ősosztálya.
     * `bound_parameters(raw_params: torch.Tensor) -> torch.Tensor`: A $\tanh$ trükk alkalmazása, hogy a paraméterek értelmes tartományban ($[0,1]$) maradjanak.
     * `get_derivatives(states: torch.Tensor, params: torch.Tensor) -> torch.Tensor`: Kiszámolja a $dS/dt, dE/dt, \dots$ analitikus értékeket a SEIRM egyenletek alapján. Bemenet: aktuális rekeszállapotok és az időfüggő $\Omega_t$ paraméterek. Kimenet: az analitikus derivált tenzor.
 
+_Megjegyzés: amint megbeszélésre került további osztályok lesznek létrehozva a különböző modelleknek_
 ### 3. Veszteségfüggvények (`losses` mappa)
 
 * `BaseLossCalculator` (absztrakt ősosztály):
@@ -123,11 +124,11 @@ Ez az osztály fogja össze az autograd-ot igénylő bonyolult számításokat.
     * `forward_gradient_feature(X: torch.Tensor, t: torch.Tensor)`: Lefuttatja a `FeatureModule`-t és `OutputModule`-t, kiszámolja a $\frac{d\mathbf{s}_t^F}{d\mathbf{e}_t^F}$ Jacobi-mátrixot autograd-dal, majd elvégzi a szorzást (láncszabály) a `forward_time_and_ode` által eltárolt $\frac{d\mathbf{e}_t}{dt}$ tenzorral.
 
 * `BasePhaseOptimizer` (absztrakt ősosztály):
-    * `prepare_network_states(modules: dict)`: Absztrakt metódus. Ennek feladata lefagyasztani és kiolvasztani a megfelelő hálózatokat az adott fázis szabályai szerint.
+    * `prepare_network_states(modules: dict)`: Absztrakt metódus. Ennek feladata lefagyasztani és "kiolvasztani" a megfelelő hálózatokat az adott fázis szabályai szerint.
     * `step(data: dict) -> float`: Futtatja a fázis specifikus forward pass-okat, kiszámítja az aktív loss-okat, majd végrehajtja az `optimizer.step()` hívást.
 
 * *Fázis Optimalizálók* (`Phase1Optimizer`, `Phase2Optimizer`, `Phase3Optimizer`, `Phase4Optimizer`):
-    * Az ősosztályból származnak. Például a `Phase4Optimizer.prepare_network_states()` metódusa lefuttatja a `freeze_parameters()`-t a `TimeModule`-on és `FeatureModule`-on, és csak az `OutputModule` (valamint az ODE paraméterek) paramétereit tartja aktívan. A `step()` metódusa meghívja az `EINNForwardEngine.forward_gradient_feature()`-t.
+    * A `BasePhaseOptimizer` ősosztályból származnak. Például a `Phase4Optimizer.prepare_network_states()` metódusa lefuttatja a `freeze_parameters()`-t a `TimeModule`-on és `FeatureModule`-on, és csak az `OutputModule` (valamint az ODE paraméterek) paramétereit tartja aktívan. A `step()` metódusa meghívja az `EINNForwardEngine.forward_gradient_feature()`-t.
 
 * `EINNTrainer`:
     * `setup_optimizers()`: Inicializálja a 4 darab PyTorch Adam optimalizálót a fázisokhoz.
@@ -136,7 +137,7 @@ Ez az osztály fogja össze az autograd-ot igénylő bonyolult számításokat.
 ### 5. Előrejelzés és adatelőkészítés (`inference`, `data`, `core` mappák)
 
 * `InferenceEngine` (`inference` mappa):
-    * `predict(X: torch.Tensor, future_t: torch.Tensor) -> torch.Tensor`: Átállítja a hálózatokat `eval()` módba. Meghívja a `FeatureModule.forward` és `OutputModule.forward` metódusokat a megfigyelt adat és a jövőbeli időlépések alapján. Bemenet: $\mathcal{X}$, jövőbeli $t$. Kimenet: $\mathbf{s}_{future}^F$.
+    * `predict(X: torch.Tensor, future_t: torch.Tensor) -> torch.Tensor`: Átállítja a hálózatokat `eval()` módba. Meghívja a `FeatureModule.forward()` és `OutputModule.forward()` metódusokat a megfigyelt adat és a jövőbeli időlépések alapján. Bemenet: $\mathcal{X}$, jövőbeli $t$. Kimenet: $\mathbf{s}_{future}^F$.
 
 * `DataPreprocessor` (`data` mappa):
     * `scale_data(X: torch.Tensor, y: torch.Tensor)`: Elvégzi a Z-score skálázást(, és eltárolja a skálázó paramétereket ($\mu, \sigma$)).
