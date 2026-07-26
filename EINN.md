@@ -16,7 +16,7 @@ A következőkben az EINN (Epidemiologically-Informed Neural Networks) algoritmu
 *   $d_s$: Az elméleti ODE modell állapotainak száma (SEIRM esetén $d_s=5$).
 *   $d_p$: A tanulható, időben változó ODE paraméterek száma (SEIRM esetén $d_p=4$) ($d_p = |\Omega_t|$).
 
-*   $t \in \mathbb{R}^{1 \times N \times 1}$: A min-max normalizációval $\tilde{t} \in \[0, 1\]$ intervallumba skálázott idővektor.
+*   $t \in \mathbb{R}^{B \times N \times 1}$: A min-max normalizációval $\tilde{t} \in \[0, 1\]$ intervallumba skálázott idővektor.
 *   $\mathcal{X} \in \mathbb{R}^{B \times N \times d_x}$: A megfigyelt idősorok.
 *   $\mathcal{Y} \in \mathbb{R}^{B \times N \times 1}$: A járványügyi célváltozó (pl. halálozás) normalizált megfigyelése.
 
@@ -26,21 +26,21 @@ Megjegyzés: Az EINN célja alapjvetően az, hogy valós idejű előrejelzést t
 
 Definiáljuk a keretrendszert alkotó neurális hálózatok felépítését.
 
-1.  *Time Modul* ($f\_{\textrm{time}}$): Ez a komponens egy MLP (Multilayer Perceptron) neurális hálózat. A bemeneti $t \in \mathbb{R}$ idő Fourier-transzformációja után a jel áthalad négy teljesen összekötött (fully connected) lineáris rétegen. A rejtett rétegek dimenziója 40, mielőtt egy 20 dimenziós kimeneti szűkületet érne el ($e_t$). A nemlinearitást minden rejtett réteg után hiperbolikus tangens ($\tanh$) aktivációs függvények biztosítják.
+1.  *Time Modul* ($f\_{\textrm{time}}$): Ez a komponens egy MLP (Multilayer Perceptron) neurális hálózat. A bemeneti $t \in \mathbb{R}$ idő Fourier-transzformációja után a jel áthalad négy teljesen összekötött (fully connected) lineáris rétegen. A rejtett rétegek dimenziója 40, mielőtt egy 20 dimenziós kimeneti szűkületet érne el ($\mathbf{e}_t$). A nemlinearitást minden rejtett réteg után hiperbolikus tangens ($\tanh$) aktivációs függvények biztosítják.
     - Leképezés: $f\_{\textrm{time}}: \mathbb{R}^{B \times N \times 1} \rightarrow \mathbb{R}^{B \times N \times 20}$
 
 ÁBRA!
 
 2.  *Feature Modul* ($f\_{\textrm{feat}}$): Ez a rész egy összetett Encoder-Decoder architektúrájú RNN (Recurrent Neural Network).
     *   Az Encoder egy kétrétegű, kétirányú kapuzott rekurrent egység (Bidirectional GRU (Gated Recurrent Unit)). Ez a hálózat feldolgozza az idősorokat ($\mathcal{X}$), majd a kimenetére egy Transformer-alapú self-attention réteg illeszkedik, ami egyetlen rögzített $h \in \mathbb{R}^{B \times 32}$ kontextusvektorba sűríti az információt.
-    *   A Decoder egy egyrétegű, kétirányú GRU hálózat, amely a $h$ kontextusvektort inicializálási állapotként (hidden state) használva állítja elő a saját látens beágyazását. A Decoder kimenetén lineáris rétegek és $\tanh$ aktivációk formálják a végső 20 dimenziós reprezentációt ($e_t^F$).
+    *   A Decoder egy egyrétegű, kétirányú GRU hálózat, amely a $h$ kontextusvektort inicializálási állapotként (hidden state) használva állítja elő a saját látens beágyazását. A Decoder kimenetén lineáris rétegek és $\tanh$ aktivációk formálják a végső 20 dimenziós reprezentációt ($\mathbf{e}_t^F$).
     * Leképezés: $f\_{\textrm{feat}}: \mathbb{R}^{B \times N \times d_x} \times \mathbb{R}^{B \times N \times 1} \rightarrow \mathbb{R}^{B \times N \times 20}$
 
 ÁBRA!
 
 3.  *Output Modul* ($g\_{\textrm{out}}$): Egy közös, megosztott súlyú MLP neurális hálózat, amely összeköti a fenti két modult az ODE állapotokkal. Ez négy előrecsatolt (feedforward) lineáris réteget tartalmaz, amely a 20 dimenziós bemenetet fokozatosan 40, majd a végén az $d_s$ (5) dimenziós állapottérre képezi le ($s_t$), a köztes lépéseknél $\tanh$ aktivációs függvényeket használva. 
 
-NAGY ÁBRA + ELLENŐRZÉS
+NAGY ÁBRA
 
 ## A legfontosabb leképezések (forward passes)
 
@@ -75,7 +75,7 @@ Az adatvezérelt $f\_{\textrm{feat}}$ ág a megfigyeléseket dolgozza fel:
 3. Végül a megosztott $g\_{\textrm{out}}$ modul adja meg az állapotokat.
 
 $$\mathbf{e}\_t^F = f\_{feat}(\mathcal{X}, t) \in \mathbb{R}^{B \times N \times 20}$$
-$$\mathbf{s}\_t^F = g\_{out}(\mathbf{e}\_t^F) \in \mathbb{R}^{1 \times N \times 5}$$
+$$\mathbf{s}\_t^F = g\_{out}(\mathbf{e}\_t^F) \in \mathbb{R}^{B \times N \times 5}$$
 
 ### A gradiens-illesztési transzformáció (Gradient feature forward)
 
@@ -88,11 +88,11 @@ Ez a $J$ Jacobi-mátrix egy rögzített batch és rögzített $t$ esetén így n
 $$
 \mathbf{J}_t = \frac{\partial \mathbf{s}_t^F}{\partial \mathbf{e}_t^F} = 
 \begin{bmatrix}
-\frac{\partial S}{\partial e_1} & \frac{\partial S}{\partial e_2} & \dots & \frac{\partial S}{\partial e_{20}} \\
-\frac{\partial E}{\partial e_1} & \frac{\partial E}{\partial e_2} & \dots & \frac{\partial E}{\partial e_{20}} \\
-\frac{\partial I}{\partial e_1} & \frac{\partial I}{\partial e_2} & \dots & \frac{\partial I}{\partial e_{20}} \\
-\frac{\partial R}{\partial e_1} & \frac{\partial R}{\partial e_2} & \dots & \frac{\partial R}{\partial e_{20}} \\
-\frac{\partial M}{\partial e_1} & \frac{\partial M}{\partial e_2} & \dots & \frac{\partial M}{\partial e_{20}} 
+\frac{\partial S}{\partial (e\_t^F)\_1} & \frac{\partial S}{\partial (e\_t^F)\_2} & \dots & \frac{\partial S}{\partial (e\_t^F)\_{20}} \\
+\frac{\partial E}{\partial (e\_t^F)\_1} & \frac{\partial E}{\partial (e\_t^F)\_2} & \dots & \frac{\partial E}{\partial (e\_t^F)\_{20}} \\
+\frac{\partial I}{\partial (e\_t^F)\_1} & \frac{\partial I}{\partial (e\_t^F)\_2} & \dots & \frac{\partial I}{\partial (e\_t^F)\_{20}} \\
+\frac{\partial R}{\partial (e\_t^F)\_1} & \frac{\partial R}{\partial (e\_t^F)\_2} & \dots & \frac{\partial R}{\partial (e\_t^F)\_{20}} \\
+\frac{\partial M}{\partial (e\_t^F)\_1} & \frac{\partial M}{\partial (e\_t^F)\_2} & \dots & \frac{\partial M}{\partial (e\_t^F)\_{20}} 
 \end{bmatrix}
 $$
 
@@ -102,7 +102,7 @@ $$\frac{d\mathbf{s}\_t^F}{dt} \approx \sum_{k=1}^{20} \left( \frac{d\mathbf{s}\_
 
 ahol $k$ a 20 dimenziós beágyazási tér indexe (Az $(e\_t)\_k$​ jelöli az időalapú látens beágyazás $k$-adik skalár komponensét). A képletben szereplő szorzás elemnkénti szorzást ($\odot$) jelent a batch és a szekvencia dimenziók mentén, majd a láncszabály ezen a $20$ beágyazási dimenzión szummázza a szorzatokat (ami egyenértékű a tenzor utolsó dimenziója mentén vett skaláris szorzattal).
 
-Megjegyzés: _Itt kihasználtuk azt a feltételezést, hogy $e_t \approx e_t^F$_.
+Megjegyzés: Itt kihasználtuk azt a feltételezést, hogy $\mathbf{e}_t \approx \mathbf{e}_t^F$.
 
 ## Veszteségfüggvények definiálása
 
@@ -119,7 +119,7 @@ $$\mathcal{L}^{\textrm{mono}} = \frac{1}{N+1} \left( \sum_{t=t_0}^{t_N} \left[ \
 *   **"Tudástranszfer" ($\mathcal{L}\_{\textrm{KD}}^{\textrm{target}}$ és $\mathcal{L}\_{\textrm{KD}}^{\textrm{emb}}$):** Elméletileg ez kényszeríti az euklideszi közelséget az $\mathbf{e}_t$ és $\mathbf{e}_t^F$, valamint az $\mathbf{s}_t$ és $\mathbf{s}_t^F$ között. Fontos strukturális "sajátosság", hogy az algoritmus eredeti implementációjában az embedding-ek közötti közvetlen távolság ($\mathcal{L}\_{\textrm{KD}}^{\textrm{emb}}$) matematikailag nullára van rögzítve, és a transzfert kizárólag az állapotkimenetek hasonlósága és a láncszabályos gradiens biztosítja. (Az embedding-ek közötti távolság minimalizálásának elhagyása egyelőre nem megalapozott. A szerzők már értesítve lettek, válaszra várunk.)
 *   **Adatvezérelt gradiens-illesztés ($\mathcal{L}\_{\textrm{ODE}}^F$ és $\mathcal{L}\_{\textrm{ODE}}^{F, \textrm{future}}$):** A láncszabállyal közelített derivált ($\frac{d\mathbf{s}\_t^F}{dt}$) illesztése az SEIRM modellhez, szintén külön tagként alkalmazva a tanulási és az extrapolációs (jövőbeli) tartományra.
 
-_Megjegyzés: Bár az eredeti cikk képletei az ODE kényszereket csak a megfigyelt időablakra $(t\_0, \dots, t\_N)$ írják fel, a gyakorlati implementáció (a stabilitás érdekében) külön veszteségtagként kikényszeríti az extrapolációs (jövőbeli) tartományokon is a gradiens-illesztést._
+Megjegyzés: Bár az eredeti cikk képletei az ODE kényszereket csak a megfigyelt időablakra $(t\_0, \dots, t\_N)$ írják fel, a gyakorlati implementáció (a stabilitás érdekében) külön veszteségtagként kikényszeríti az extrapolációs (jövőbeli) tartományokon is a gradiens-illesztést.
 
 ## A négyfázisú optimalizáció
 
