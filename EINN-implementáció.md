@@ -26,10 +26,10 @@ Jelölés az ábrákhoz:
     * training:
         * einn_forward_engine.py
         * base_phase_optimizer.py
-        * phase_1_optimizer.py
-        * phase_2_optimizer.py
-        * phase_3_optimizer.py
-        * phase_4_optimizer.py
+        * phase_one_optimizer.py
+        * phase_two_optimizer.py
+        * phase_three_optimizer.py
+        * phase_four_optimizer.py
         * einn_trainer.py
     * inference:
         * inference_engine.py
@@ -46,10 +46,10 @@ Példa a `NetworkBuilder` és az `EINNTrainer` konfigurációs argumentumára (`
 
 ```python
 config = {
-    'D_x': 10, # Bemeneti feature-ök száma (pl. zajszintek száma)
-    'D_e': 20, # Beágyazás dimenziója
-    'D_s': 5,  # ODE állapotok száma (SEIRM = 5)
-    'D_p': 4,  # ODE paraméterek száma (SEIRM = 4)
+    'd_x': 10, # Bemeneti feature-ök száma (pl. zajszintek száma)
+    'd_e': 20, # Beágyazás dimenziója
+    'd_s': 5,  # ODE állapotok száma (SEIRM = 5)
+    'd_p': 4,  # ODE paraméterek száma (SEIRM = 4)
     'learning_rate': 0.001,
     'epochs_per_phase': 100,
     'loss_weights': {
@@ -89,7 +89,7 @@ Minden neurális modul ősosztálya.
     * `forward(e: torch.Tensor) -> torch.Tensor`: A beágyazást (akár $\mathbf{e}\_t$, akár $\mathbf{e}\_t^F$) átengedi a megosztott MLP rétegeken. Kimenet: $\mathbf{s}\_t$ (vagy $\mathbf{s}\_t^F$).
 
 * `NetworkBuilder`:
-    * `build_networks() -> dict`: Példányosítja a `TimeModule`, `FeatureModule` és `OutputModule` osztályokat a konfiguráció alapján, majd visszatér velük egy dictionary-ben.
+    * `build_networks() -> dict`: Példányosítja a `TimeModule`, `FeatureModule` és `OutputModule` osztályokat a konfiguráció alapján, majd visszatér velük egy dictionary-ben. (ITT KELLENE ELVILEG PÉLDÁNYOSÍTANI AZ SEIRMMODEL-T IS (?))
 
 ### 2. ODE (`ode_models` mappa)
 
@@ -97,10 +97,11 @@ Minden neurális modul ősosztálya.
     * `get_derivatives(states: torch.Tensor, params: torch.Tensor) -> torch.Tensor`: Absztrakt metódus az ODE deriváltak számítására.
 
 * `SEIRMModel` (öröklődik a `BaseODEModel`-ből):
-    * `bound_parameters(raw_params: torch.Tensor) -> torch.Tensor`: A $\tanh$ trükk alkalmazása, hogy a paraméterek értelmes tartományban ($[0,1]$) maradjanak.
+    * `bound_parameters(raw_params: torch.Tensor) -> torch.Tensor`: Paraméterek korlátozása, hogy a [0,1] tartományban maradjanak.
     * `get_derivatives(states: torch.Tensor, params: torch.Tensor) -> torch.Tensor`: Kiszámolja a $dS/dt, dE/dt, \dots$ analitikus értékeket a SEIRM egyenletek alapján. Bemenet: aktuális rekeszállapotok és az időfüggő $\Omega_t$ paraméterek. Kimenet: az analitikus derivált tenzor.
 
-_Megjegyzés: amint megbeszélésre került további osztályok lesznek létrehozva a különböző modelleknek_
+_Megjegyzés: A későbbiek során, ha az algoritmust kiterjesztjük, a különböző járványmodelleknek (pl. SIR, SEIR) további osztályok lesznek létrehozva, melyek szintén a `BaseODEModel`-ből öröklődnek._
+
 ### 3. Veszteségfüggvények (`losses` mappa)
 * `EINNLossCalculator`:
     * **Attribútumok (Állapot):** Inicializáláskor (`__init__`) eltárolja a `config` dictionary-ből a veszteségfüggvények súlyait (`loss_weights`), megkapja a referenciát az ODE modellre (`SEIRMModel`), valamint az inverz transzformációhoz szükséges skálázó objektumokat (`scalers`).
@@ -111,7 +112,7 @@ _Megjegyzés: amint megbeszélésre került további osztályok lesznek létreho
         * `calc_monotonicity_loss(ds_dt: torch.Tensor) -> torch.Tensor`: Kiszámolja az aszimmetrikus ReLU-alapú büntetést a biológiailag lehetetlen rekesz-növekedésekre ($\mathcal{L}^{\textrm{mono}}$).
         * `calc_parameter_smoothness_loss(params: torch.Tensor) -> torch.Tensor`: Minimalizálja az egymást követő időpontokhoz tartozó $\Omega_t$ ODE paraméterek közötti ugrásokat ($\mathcal{L}_{\textrm{param}}$).
         * `calc_knowledge_distillation_loss(s_t: torch.Tensor, s_t_F: torch.Tensor) -> torch.Tensor`: Kiszámolja a két modul (Time és Feature) állapotkimenetei közötti különbséget a tudástranszferhez ($\mathcal{L}_{\textrm{KD}}^{\textrm{target}}$).
-        * `calculate_total_loss(phase: int, states_dict: dict) -> torch.Tensor`: Ez a központi "karmester" metódus. Paraméterként megkapja az aktuális optimalizációs fázis azonosítóját (1, 2, 3 vagy 4), és a hálózatok által visszaadott állapotokat, deriváltakat. A fázisnak megfelelően meghívja a fenti specifikus loss-számító függvényeket, majd a súlyaikkal beszorozva összegzi őket, visszaadva az optimalizálónak a végső skalár `total_loss` értéket.
+        * `calculate_total_loss(phase: int, states_dict: dict) -> torch.Tensor`: Ez a központi metódus. Paraméterként megkapja az aktuális optimalizációs fázis azonosítóját (1, 2, 3 vagy 4), és a hálózatok által visszaadott állapotokat, deriváltakat. A fázisnak megfelelően meghívja a fenti specifikus loss-számító függvényeket, majd a súlyaikkal beszorozva összegzi őket, visszaadva az optimalizálónak a végső skalár `total_loss` értéket.
 
 ### 4. Tanítás (`training` mappa)
 
@@ -124,7 +125,7 @@ Ez az osztály fogja össze az autograd-ot igénylő bonyolult számításokat.
     * `prepare_network_states(modules: dict)`: Absztrakt metódus. Ennek feladata lefagyasztani és "kiolvasztani" a megfelelő hálózatokat az adott fázis szabályai szerint.
     * `step(data: dict) -> float`: Futtatja a fázis specifikus forward pass-okat, kiszámítja az aktív loss-okat, majd végrehajtja az `optimizer.step()` hívást.
 
-* *Fázis Optimalizálók* (`Phase1Optimizer`, `Phase2Optimizer`, `Phase3Optimizer`, `Phase4Optimizer`):
+* *Fázis Optimalizálók* (`PhaseOneOptimizer`, `PhaseTwoOptimizer`, `PhaseThreeOptimizer`, `PhaseFOurOptimizer`):
     * A `BasePhaseOptimizer` ősosztályból származnak. Például a `Phase4Optimizer.prepare_network_states()` metódusa lefuttatja a `freeze_parameters()`-t a `TimeModule`-on és `FeatureModule`-on, és csak az `OutputModule` (valamint az ODE paraméterek) paramétereit tartja aktívan. A `step()` metódusa meghívja az `EINNForwardEngine.forward_gradient_feature()`-t.
 
 * `EINNTrainer`:
