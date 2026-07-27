@@ -38,7 +38,7 @@ Jelölés az ábrákhoz:
 
 Bemeneti adatok:
 
-* `X: torch.Tensor`: A megfigyelt, zajos szintetikus idősorok tenzora ($1 \times N \times D_x$ dimenzióval)
+* `X: torch.Tensor`: A megfigyelt, zajos szintetikus idősorok tenzora ($1 \times N \times d_x$ dimenzióval)
 * `y: torch.Tensor`: A célváltozó (pl. halálozás) tenzora ($1 \times N \times 1$ dimenzióval)
 * `t: torch.Tensor`: A diszkrét időlépéseket tartalmazó vektor ($1 \times N \times 1$ dimenzióval)
 
