@@ -22,13 +22,7 @@ Jelölés az ábrákhoz:
         * base_ode_model.py
         * seirm_model.py
     * losses:
-        * base_loss_calculator.py
-        * data_loss_calculator.py
-        * ode_loss_calculator.py
-        * monotonicity_loss_calculator.py
-        * parameter_smoothness_loss_calculator.py
-        * knowledge_distillation_loss_calculator.py
-        * feature_ode_loss_calculator.py
+        * einn_loss_calculator.py
     * training:
         * einn_forward_engine.py
         * base_phase_optimizer.py
@@ -108,13 +102,16 @@ Minden neurális modul ősosztálya.
 
 _Megjegyzés: amint megbeszélésre került további osztályok lesznek létrehozva a különböző modelleknek_
 ### 3. Veszteségfüggvények (`losses` mappa)
-
-* `BaseLossCalculator` (absztrakt ősosztály):
-    * `__init__(weight: float)`: Eltárolja a veszteségfüggvény súlyát.
-    * `calculate(...) -> torch.Tensor`: Absztrakt metódus, amely visszatér egy skalár tenzorral (a súlyozott loss értékével).
-
-* *Leszármazott Loss osztályok* (`DataLossCalculator`, `ODELossCalculator`, `MonotonicityLossCalculator`, stb.):
-    * Mindegyik megvalósítja a `calculate` metódust a specifikus egyenletei alapján. Például a `FeatureODELossCalculator.calculate(ds_dt_approx, ds_dt_analytic)` bemenetként a láncszabállyal közelített deriváltat és a `SEIRMModel` által adott elméleti deriváltat várja, kimenete a kettő közötti MSE hiba.
+* `EINNLossCalculator`:
+    * **Attribútumok (Állapot):** Inicializáláskor (`__init__`) eltárolja a `config` dictionary-ből a veszteségfüggvények súlyait (`loss_weights`), megkapja a referenciát az ODE modellre (`SEIRMModel`), valamint az inverz transzformációhoz szükséges skálázó objektumokat (`scalers`).
+    * **Metódusok:**
+        * `calc_data_loss(states: torch.Tensor, targets: torch.Tensor) -> torch.Tensor`: Kiszámolja a megfigyelt adatok és a predikciók közötti átlagos négyzetes hibát ($\mathcal{L}_{\textrm{data}}$).
+        * `calc_aux_loss(states: torch.Tensor, aux_targets: torch.Tensor) -> torch.Tensor`: Kiszámolja a segédveszteséget az analitikus/numerikus ODE megoldáshoz viszonyítva ($\mathcal{L}_{\textrm{aux}}$).
+        * `calc_ode_loss(ds_dt: torch.Tensor, states: torch.Tensor, params: torch.Tensor) -> torch.Tensor`: Kiszámolja a neurális hálózat deriváltja és az elméleti SEIRM derivált közötti eltérést ($\mathcal{L}_{\textrm{ODE}}$). Bemenetként a hálózat állapotait és az ODE paramétereket várja.
+        * `calc_monotonicity_loss(ds_dt: torch.Tensor) -> torch.Tensor`: Kiszámolja az aszimmetrikus ReLU-alapú büntetést a biológiailag lehetetlen rekesz-növekedésekre ($\mathcal{L}^{\textrm{mono}}$).
+        * `calc_parameter_smoothness_loss(params: torch.Tensor) -> torch.Tensor`: Minimalizálja az egymást követő időpontokhoz tartozó $\Omega_t$ ODE paraméterek közötti ugrásokat ($\mathcal{L}_{\textrm{param}}$).
+        * `calc_knowledge_distillation_loss(s_t: torch.Tensor, s_t_F: torch.Tensor) -> torch.Tensor`: Kiszámolja a két modul (Time és Feature) állapotkimenetei közötti különbséget a tudástranszferhez ($\mathcal{L}_{\textrm{KD}}^{\textrm{target}}$).
+        * `calculate_total_loss(phase: int, states_dict: dict) -> torch.Tensor`: Ez a központi "karmester" metódus. Paraméterként megkapja az aktuális optimalizációs fázis azonosítóját (1, 2, 3 vagy 4), és a hálózatok által visszaadott állapotokat, deriváltakat. A fázisnak megfelelően meghívja a fenti specifikus loss-számító függvényeket, majd a súlyaikkal beszorozva összegzi őket, visszaadva az optimalizálónak a végső skalár `total_loss` értéket.
 
 ### 4. Tanítás (`training` mappa)
 
