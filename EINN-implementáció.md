@@ -17,7 +17,7 @@ Jelölés az ábrákhoz:
         * time_module.py
         * feature_module.py
         * output_module.py
-        * network_builder.py
+        * einn_builder.py
     * ode_models:
         * base_ode_model.py
         * seirm_model.py
@@ -42,7 +42,7 @@ Bemeneti adatok:
 * `y: torch.Tensor`: A célváltozó (pl. halálozás) tenzora ($1 \times N \times 1$ dimenzióval)
 * `t: torch.Tensor`: A diszkrét időlépéseket tartalmazó vektor ($1 \times N \times 1$ dimenzióval)
 
-Példa a `NetworkBuilder` és az `EINNTrainer` konfigurációs argumentumára (`config`) (ezt lehet egy `.json` fájlban kellene tárolni):
+Példa a `EINNBuilder` és az `EINNTrainer` konfigurációs argumentumára (`config`) (ezt lehet egy `.json` fájlban kellene tárolni):
 
 ```python
 config = {
@@ -88,8 +88,9 @@ Minden neurális modul ősosztálya.
 * `OutputModule` (öröklődik a `BaseNeuralNetwork`-ből):
     * `forward(e: torch.Tensor) -> torch.Tensor`: A beágyazást (akár $\mathbf{e}\_t$, akár $\mathbf{e}\_t^F$) átengedi a megosztott MLP rétegeken. Kimenet: $\mathbf{s}\_t$ (vagy $\mathbf{s}\_t^F$).
 
-* `NetworkBuilder`:
-    * `build_networks() -> dict`: Példányosítja a `TimeModule`, `FeatureModule` és `OutputModule` osztályokat a konfiguráció alapján, majd visszatér velük egy dictionary-ben. (ITT KELLENE ELVILEG PÉLDÁNYOSÍTANI AZ SEIRMMODEL-T IS (?))
+* `EINNBuilder`: (Ennek az osztálynak a feladata az összes tanulható paraméterrel rendelkező objektum létrehozása)
+    * `build_einn() -> dict`: Példányosítja a neurális hálózatok osztályait (`TimeModule`, `FeatureModule` és `OutputModule`) és az ODE modelleket (pl. `SEIRMModel`) a konfiguráció alapján, majd visszatér velük egy dictionary-ben. 
+
 
 ### 2. ODE (`ode_models` mappa)
 
@@ -144,6 +145,6 @@ Ez az osztály fogja össze az autograd-ot igénylő bonyolult számításokat.
 * `EINNRunner` (`core` mappa):
     * `run()`: 
         1. Példányosítja a `DataPreprocessor`-t és előkészíti az adatokat.
-        2. Példányosítja a `NetworkBuilder`-t, ami létrehozza a modulokat.
+        2. Példányosítja a `EINNBuilder`-t, ami létrehozza a modulokat.
         3. Példányosítja az `EINNTrainer`-t és elindítja a 4 fázisú tanítást.
         4. A tanítás végén példányosítja az `InferenceEngine`-t, és kigenerálja a jövőbeli "inverz-skálázott" eredményeket.
