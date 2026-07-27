@@ -1,6 +1,7 @@
 # Implementációs diagram és leírása
 
-<img alt="einn_implementation drawio" src="https://github.com/user-attachments/assets/fc966037-8750-48bf-aa7f-5d4edafe8c2a" />
+
+<img alt="einn_implementation drawio(1)" src="https://github.com/user-attachments/assets/be9e8e7e-1381-401d-b046-70b27e74d4a9" />
 
 Jelölés az ábrákhoz:
 - Szaggatott nyíl (A --> B): Az `A` osztáylból a `B` osztályba pontosan akkor mutat szaggatott nyíl, ha az `A` osztály példányosításra kerül a `B` osztályban.
