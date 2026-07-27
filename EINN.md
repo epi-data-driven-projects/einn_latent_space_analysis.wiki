@@ -50,7 +50,7 @@ A tanítás iterációs ciklusa négy alapvető leképezési lépésre (forward 
 
 Mivel a hálózatok (spektrális torzítás miatt) alacsony dimenziós bemenetekből nehezen tanulnak nagyfrekvenciás jelenségeket, az algoritmus először egy Fourier-transzformációt hajt végre. Ehhez definiálunk egy rögzített Gauss-mátrixot: $\mathbf{B}\_{\textrm{gauss}} \in \mathbb{R}^{20 \times 1}$
 
-$$\Gamma(t) = [\sin(2\pi \cdot t \cdot \mathbf{B}\_{\textrm{gauss}}^T) || \cos(2\pi \cdot t \cdot \mathbf{B}\_{\textrm{gauss}}^T)] \in \mathbb{R}^{B \times N \times 40}$$
+$$\Gamma(t) = [\sin(2\pi \cdot t \cdot \mathbf{B}\_{\textrm{gauss}}) || \cos(2\pi \cdot t \cdot \mathbf{B}\_{\textrm{gauss}})] \in \mathbb{R}^{B \times N \times 40}$$
 
 (Ahol a $||$ operátor a tenzorok utolsó (`dim=-1`) dimenziója mentén történő konkatenációját jelöli, így a $20 + 20$ dimenzióból $40$ lesz.)
 
