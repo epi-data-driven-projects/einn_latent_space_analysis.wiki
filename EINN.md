@@ -158,3 +158,12 @@ Amikor az optimalizációs ciklusok véget érnek, a teljes architektúra $\math
 1. A múltbeli, zajos szintetikus adatokat ($\mathcal{X}$) a hálózat átvezeti az Encoderen. A kinyert kontextusvektort, valamint az előrejelzési intervallumnak megfelelő jövőbeli időpontokat a Decoder kapja meg bemenetként, amely előállítja a jövőbeli látens beágyazást ($\mathbf{e}\_{\text{future}}^F$).
 2. A beágyazás áthalad a finomhangolt, megosztott $g\_{\textrm{out}}$ modulon, amely legenerálja a jövőbeli ODE állapotokat ($\mathbf{s}\_{\textrm{future}}^F$).
 3. Mivel a hálózat a transzformált $\tilde{t}$ és a normalizált $Z$-score terében dolgozik, az utolsó lépés az inverz skálázás (inverz transzformáció), amely a $\mathbf{s}\_{\textrm{future}}^F$ normalizált kimenetét visszavetíti az eredeti nagyságrendű, interpretálható esetszámokká. (Az időpontok nincsenek visszaskálázva.)
+
+## Appendix
+
+### `tanh` trükk
+Annak érdekében, hogy az ODE paraméterei a $[0,1]$ intervallumban maradjanak a tanítás során, az alábbi trükköt alkalmazzuk:
+
+A hálózat által kiadott "nyers" paramétereket ($\Omega\_{\textrm{raw}}$) átengedjük egy $\tanh$ függvényen, aminek értékkészlete $[-1, 1]$, így egy egyszerű transzformációval a nyers számokat beszoríthatjuk bármilyen $[a,b]$ intervallumba, miközben a függvény deriválható marad.
+
+$$\Omega_{\textrm{bound}} = a + (b-a) \cdot \dfrac{\tanh{(\Omega\_{\textrm{raw}})}+1}{2}$$
