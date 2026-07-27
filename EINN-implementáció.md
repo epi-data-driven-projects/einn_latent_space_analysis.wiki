@@ -98,7 +98,7 @@ Minden neurális modul ősosztálya.
     * `get_derivatives(states: torch.Tensor, params: torch.Tensor) -> torch.Tensor`: Absztrakt metódus az ODE deriváltak számítására.
 
 * `SEIRMModel` (öröklődik a `BaseODEModel`-ből):
-    * `bound_parameters(raw_params: torch.Tensor) -> torch.Tensor`: Paraméterek korlátozása, hogy a [0,1] tartományban maradjanak.
+    * `bound_parameters(raw_params: torch.Tensor) -> torch.Tensor`: Paraméterek korlátozása [tanh trükkel](https://github.com/epi-data-driven-projects/einn_latent_space_analysis/wiki/EINN#tanh-tr%C3%BCkk), hogy a [0,1] tartományban maradjanak.
     * `get_derivatives(states: torch.Tensor, params: torch.Tensor) -> torch.Tensor`: Kiszámolja a $dS/dt, dE/dt, \dots$ analitikus értékeket a SEIRM egyenletek alapján. Bemenet: aktuális rekeszállapotok és az időfüggő $\Omega_t$ paraméterek. Kimenet: az analitikus derivált tenzor.
 
 _Megjegyzés: A későbbiek során, ha az algoritmust kiterjesztjük, a különböző járványmodelleknek (pl. SIR, SEIR) további osztályok lesznek létrehozva, melyek szintén a `BaseODEModel`-ből öröklődnek._
