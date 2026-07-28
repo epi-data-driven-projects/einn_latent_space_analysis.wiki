@@ -29,18 +29,19 @@ Definiáljuk a keretrendszert alkotó neurális hálózatok felépítését.
 1.  *Time Modul* ($f\_{\textrm{time}}$): Ez a komponens egy MLP (Multilayer Perceptron) neurális hálózat. A bemeneti $t \in \mathbb{R}$ idő Fourier-transzformációja után a jel áthalad négy teljesen összekötött (fully connected) lineáris rétegen. A rejtett rétegek dimenziója 40, mielőtt egy 20 dimenziós kimeneti szűkületet érne el ($\mathbf{e}_t$). A nemlinearitást minden rejtett réteg után hiperbolikus tangens ($\tanh$) aktivációs függvények biztosítják.
     - Leképezés: $f\_{\textrm{time}}: \mathbb{R}^{B \times N \times 1} \rightarrow \mathbb{R}^{B \times N \times 20}$
 
-ÁBRA!
+<img alt="image" src="https://github.com/user-attachments/assets/f65abfec-eff4-48b6-8eab-cea893b71433" />
 
 2.  *Feature Modul* ($f\_{\textrm{feat}}$): Ez a rész egy összetett Encoder-Decoder architektúrájú RNN (Recurrent Neural Network).
     *   Az Encoder egy kétrétegű, kétirányú kapuzott rekurrent egység (Bidirectional GRU (Gated Recurrent Unit)). Ez a hálózat feldolgozza az idősorokat ($\mathcal{X}$), majd a kimenetére egy Transformer-alapú self-attention réteg illeszkedik, ami egyetlen rögzített $h \in \mathbb{R}^{B \times 32}$ kontextusvektorba sűríti az információt.
     *   A Decoder egy egyrétegű, kétirányú GRU hálózat, amely a $h$ kontextusvektort inicializálási állapotként (hidden state) használva állítja elő a saját látens beágyazását. A Decoder kimenetén lineáris rétegek és $\tanh$ aktivációk formálják a végső 20 dimenziós reprezentációt ($\mathbf{e}_t^F$).
     * Leképezés: $f\_{\textrm{feat}}: \mathbb{R}^{B \times N \times d_x} \times \mathbb{R}^{B \times N \times 1} \rightarrow \mathbb{R}^{B \times N \times 20}$
 
-ÁBRA!
+<img alt="image" src="https://github.com/user-attachments/assets/71f2e376-18c8-46ec-9858-f02e03d7e19c" />
 
 3.  *Output Modul* ($g\_{\textrm{out}}$): Egy közös, megosztott súlyú MLP neurális hálózat, amely összeköti a fenti két modult az ODE állapotokkal. Ez négy előrecsatolt (feedforward) lineáris réteget tartalmaz, amely a 20 dimenziós bemenetet fokozatosan 40, majd a végén az $d_s$ (5) dimenziós állapottérre képezi le ($s_t$), a köztes lépéseknél $\tanh$ aktivációs függvényeket használva. 
 
-NAGY ÁBRA
+<img alt="image" src="https://github.com/user-attachments/assets/6edf1a94-50fb-4625-9ce4-6e58783652f6" />
+
 
 ## A legfontosabb leképezések (forward passes)
 
