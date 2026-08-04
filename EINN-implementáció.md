@@ -9,7 +9,7 @@ Segítség az ábrához:
 ## Struktúra
 * `einn`:
     * `config`:
-        * loss_weights.json
+        * config.json
         * einn_config.py
     * `data`:
         * data_downloader.py
