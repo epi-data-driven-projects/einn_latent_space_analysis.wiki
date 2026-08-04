@@ -49,9 +49,9 @@ Segítség az ábrához:
 
 Bemeneti adatok:
 
-* `X: torch.Tensor`: A megfigyelt, zajos szintetikus idősorok tenzora ($1 \times N \times d_x$ dimenzióval)
-* `y: torch.Tensor`: A célváltozó (pl. halálozás) tenzora ($1 \times N \times 1$ dimenzióval)
-* `t: torch.Tensor`: A diszkrét időlépéseket tartalmazó vektor ($1 \times N \times 1$ dimenzióval)
+* `X: torch.Tensor`: A megfigyelt, zajos szintetikus idősorok tenzora ($B \times N \times d_x$ dimenzióval)
+* `y: torch.Tensor`: A célváltozó (pl. halálozás) tenzora ($B \times N \times 1$ dimenzióval)
+* `t: torch.Tensor`: A diszkrét időlépéseket tartalmazó vektor ($B \times N \times 1$ dimenzióval)
 
 Példa a hiperparaméterek kezelésére, az `EINNConfig` dataclass fogja össze őket.
 
