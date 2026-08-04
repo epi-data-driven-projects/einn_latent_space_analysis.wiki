@@ -41,9 +41,9 @@ Segítség az ábrához:
     * `inference`:
         * inference_engine.py
         * training_post_processor.py
+* einn_runner.py
 * .gitignore
 * README.md
-* einn_runner.py
 
 ## Az EINN algoritmus legfontosabb paraméterei
 
