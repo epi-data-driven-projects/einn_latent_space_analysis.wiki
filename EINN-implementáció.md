@@ -1,30 +1,36 @@
 # Implementációs diagram és leírása
 
+<img alt="einn_implementation drawio(3)" src="https://github.com/user-attachments/assets/c9e7189a-0388-4403-b274-1310d25c8f01" />
 
-<img alt="einn_implementation drawio(1)" src="https://github.com/user-attachments/assets/be9e8e7e-1381-401d-b046-70b27e74d4a9" />
-
-Jelölés az ábrákhoz:
-- Szaggatott nyíl (A --> B): Az `A` osztáylból a `B` osztályba pontosan akkor mutat szaggatott nyíl, ha az `A` osztály példányosításra kerül a `B` osztályban.
+Segítség az ábrához:
+- Szaggatott nyíl (A --> B): Az `A` osztályból a `B` osztályba pontosan akkor mutat szaggatott nyíl, ha az `A` osztály példányosításra kerül a `B` osztályban.
 - Folytonos nyíl (A -> B): Az `A` osztály az öröklődés során a `B` ősosztályból származik.
 
 ## Struktúra
-* einn
-    * core:
-        * einn_runner.py
-    * data:
+* `einn`:
+    * `config`:
+        * loss_weights.json
+        * einn_config.py
+    * `data`:
+        * data_downloader.py
         * data_preprocessor.py
-    * models:
+        * einn_dataset.py
+    * `model`:
         * base_neural_network.py
         * time_module.py
         * feature_module.py
         * output_module.py
         * einn_builder.py
-    * ode_models:
+        * `interface`:
+            * phase_context.py
+            * ode_solution.py
+            * training_metrics.py
+    * `ode`:
         * base_ode_model.py
         * seirm_model.py
-    * losses:
-        * einn_loss_calculator.py
-    * training:
+    * `loss`:
+        * einn_loss.py
+    * `training`:
         * einn_forward_engine.py
         * base_phase_optimizer.py
         * phase_one_optimizer.py
@@ -32,8 +38,12 @@ Jelölés az ábrákhoz:
         * phase_three_optimizer.py
         * phase_four_optimizer.py
         * einn_trainer.py
-    * inference:
+    * `inference`:
         * inference_engine.py
+        * training_post_processor.py
+* .gitignore
+* README.md
+* einn_runner.py
 
 ## Az EINN algoritmus legfontosabb paraméterei
 
@@ -43,41 +53,65 @@ Bemeneti adatok:
 * `y: torch.Tensor`: A célváltozó (pl. halálozás) tenzora ($1 \times N \times 1$ dimenzióval)
 * `t: torch.Tensor`: A diszkrét időlépéseket tartalmazó vektor ($1 \times N \times 1$ dimenzióval)
 
-Példa a `EINNBuilder` és az `EINNTrainer` konfigurációs argumentumára (`config`) (ezt lehet egy `.json` fájlban kellene tárolni):
+Példa a hiperparaméterek kezelésére, az `EINNConfig` dataclass fogja össze őket.
 
 ```python
-config = {
-    'd_x': 10, # Bemeneti feature-ök száma (pl. zajszintek száma)
-    'd_e': 20, # Beágyazás dimenziója
-    'd_s': 5,  # ODE állapotok száma (SEIRM = 5)
-    'd_p': 4,  # ODE paraméterek száma (SEIRM = 4)
-    'learning_rate': 0.001,
-    'epochs_per_phase': 100,
-    'loss_weights': {
-        'data_T': 1.0,
-        'data_F': 1.0,
-        'aux': 0.1,
-        'ode_T': 10.0,
-        'ode_F': 10.0,
-        'mono': 1.0,
-        'param': 0.001,
-        'kd_target': 1.0,
-        'kd_emb': 5.0
-    }
-}
+from dataclasses import dataclass
+
+@dataclass
+class EINNConfig:
+    d_x: int = 10         # Bemeneti feature-ök száma
+    d_e: int = 20         # Beágyazás dimenziója
+    d_s: int = 5          # ODE állapotok száma
+    d_p: int = 4          # ODE paraméterek száma
+    learning_rate: float = 0.001
+    epochs_per_phase: int = 100
+    loss_weights: dict = None
 
 ```
 
+A veszteségfüggvények súlyai a `config` mappabeli `.json` fájlban találhatóak.
+
+
 ## Osztályok, metódusok részletezése
 
-### 1. Modellek (`models` mappa)
-* `BaseNeuralNetwork` (absztrakt ősosztály):
+### 0. Adatstruktúrák és interfészek (`model/interface` mappa)
+Az adatok és állapotok tiszta átadására `@dataclass` alapú objektumokat használunk.
+
+* `PhaseContext`: Tartalmazza az éppen aktuális fázis állapotát. Ezt az objektumot kapják meg a fázis-optimalizálók (`BasePhaseOptimizer`) és a veszteségfüggvény-kalkulátor (`EINNLoss`). 
+    * `phase_num: int`: Az aktuális optimalizációs fázis azonosítója (1, 2, 3 vagy 4).
+    * `epoch: int`: Az aktuális tanítási ciklus (epoch) száma.
+    * `X: torch.Tensor`: A bemeneti, zajos megfigyelések tenzora (az aktuális batch).
+    * `y: torch.Tensor`: A célváltozó (pl. halálozás) tenzora.
+    * `t: torch.Tensor`: A kiértékelendő idővektor.
+    * `aux_targets: torch.Tensor`: Az "ideális trajektóriák" tenzora a kezdeti mankóhoz.
+    * `models: dict`: Az `EINNBuilder` által legenerált neurális és ODE modellek referenciáit tartalmazó dictionary.
+* `ODESolution`: Az ODE modellek kimeneti interfésze. 
+    * `ds_dt: torch.Tensor`: A rekeszállapotok (S, E, I, R, M) idő szerinti analitikus deriváltjait tartalmazó tenzor.
+    * `params: torch.Tensor`: A fizikai korlátok közé szorított ($\tanh$ trükkel kezelt) időfüggő ODE paraméterek ($\Omega_t$).
+    * `t: torch.Tensor`: A számításhoz tartozó idővektor.
+* `TrainingMetrics`: Az epoch-onkénti veszteségértékeket tároló adatstruktúra.
+    * `epoch: int`: Az iteráció száma.
+    * `phase: int`: Az aktuális fázis száma.
+    * `total_loss: float`: Az optimalizáló által használt összesített, súlyozott végső veszteség.
+    * `loss_data_T: float`
+    * `loss_data_F: float`
+    * `loss_aux: float`
+    * `loss_ode_T: float`
+    * `loss_ode_F: float`
+    * `loss_mono: float`
+    * `loss_param: float`
+    * `loss_kd_target: float`
+    * `loss_kd_emb: float`
+
+### 1. Modellek (`model` mappa)
+* `BaseNeuralNetwork` (absztrakt ősosztály, öröklődik a `torch.nn.Module`-ból):
 Minden neurális modul ősosztálya.
     * `freeze_parameters():` Végigiterál a hálózat paraméterein, és beállítja a `requires_grad = False` értéket.
     * `unfreeze_parameters()`: Beállítja a paraméterekre a `requires_grad=True` értéket
     * `set_train_mode()` / `set_eval_mode()`: A PyTorch beépített `train()` és `eval()` metódusainak absztrakciója.
 
-* TimeModule (öröklődik a `BaseNeuralNetwork`-ből)
+* `TimeModule` (öröklődik a `BaseNeuralNetwork`-ből)
     * `apply_fourier_mapping(t: torch.Tensor) -> torch.Tensor`: Elvégzi az idővektor spektrális kiterjesztését a rögzített Gauss mátrixszal. Bemenet: $t$, Kimenet: $\Gamma(t)$.
     * `forward(t: torch.Tensor) -> torch.Tensor`: A hálózat fő forward ága. Futtatja a Fourier mappinget, majd átengedi az MLP rétegeken. Kimenet: $\mathbf{e}_t$.
 
@@ -90,22 +124,24 @@ Minden neurális modul ősosztálya.
     * `forward(e: torch.Tensor) -> torch.Tensor`: A beágyazást (akár $\mathbf{e}\_t$, akár $\mathbf{e}\_t^F$) átengedi a megosztott MLP rétegeken. Kimenet: $\mathbf{s}\_t$ (vagy $\mathbf{s}\_t^F$).
 
 * `EINNBuilder`: (Ennek az osztálynak a feladata az összes tanulható paraméterrel rendelkező objektum létrehozása)
-    * `build_einn() -> dict`: Példányosítja a neurális hálózatok osztályait (`TimeModule`, `FeatureModule` és `OutputModule`) és az ODE modelleket (pl. `SEIRMModel`) a konfiguráció alapján, majd visszatér velük egy dictionary-ben. 
+    * `build_einn(config: EINNConfig) -> dict`: Példányosítja a neurális hálózatok osztályait (`TimeModule`, `FeatureModule` és `OutputModule`) és az ODE modelleket (pl. `SEIRMModel`) a konfiguráció alapján, majd visszatér velük egy dictionary-ben. 
 
 
-### 2. ODE (`ode_models` mappa)
+### 2. ODE (`ode` mappa)
 
 * `BaseODEModel` (absztrakt ősosztály):
-    * `get_derivatives(states: torch.Tensor, params: torch.Tensor) -> torch.Tensor`: Absztrakt metódus az ODE deriváltak számítására.
+    * `get_derivatives(states: torch.Tensor, params: torch.Tensor) -> ODESolution`: Absztrakt metódus az ODE deriváltak számítására. Visszatérési értéke egy `ODESolution` dataclass.
 
 * `SEIRMModel` (öröklődik a `BaseODEModel`-ből):
     * `bound_parameters(raw_params: torch.Tensor) -> torch.Tensor`: Paraméterek korlátozása [tanh trükkel](https://github.com/epi-data-driven-projects/einn_latent_space_analysis/wiki/EINN#tanh-tr%C3%BCkk), hogy a [0,1] tartományban maradjanak.
-    * `get_derivatives(states: torch.Tensor, params: torch.Tensor) -> torch.Tensor`: Kiszámolja a $dS/dt, dE/dt, \dots$ analitikus értékeket a SEIRM egyenletek alapján. Bemenet: aktuális rekeszállapotok és az időfüggő $\Omega_t$ paraméterek. Kimenet: az analitikus derivált tenzor.
+    * `get_derivatives(states: torch.Tensor, params: torch.Tensor) -> ODESolution`: Kiszámolja a $dS/dt, dE/dt, \dots$ analitikus értékeket a SEIRM egyenletek alapján.
+        * Bemenet: aktuális rekeszállapotok és az időfüggő $\Omega_t$ paraméterek.
+        * Kimenet: egy `ODESolution` adatcsomagot ad vissza, amely tartalmazza a derivált tenzort és a kiértékelt paramétereket
 
 _Megjegyzés: A későbbiek során, ha az algoritmust kiterjesztjük, a különböző járványmodelleknek (pl. SIR, SEIR) további osztályok lesznek létrehozva, melyek szintén a `BaseODEModel`-ből öröklődnek._
 
-### 3. Veszteségfüggvények (`losses` mappa)
-* `EINNLossCalculator`:
+### 3. Veszteségfüggvények (`loss` mappa)
+* `EINNLoss` (öröklődik a `torch.nn.Module`-ból):
     * **Attribútumok (Állapot):** Inicializáláskor (`__init__`) eltárolja a `config` dictionary-ből a veszteségfüggvények súlyait (`loss_weights`), megkapja a referenciát az ODE modellre (`SEIRMModel`), valamint az inverz transzformációhoz szükséges skálázó objektumokat (`scalers`).
     * **Metódusok:**
         * `calc_data_loss(states: torch.Tensor, targets: torch.Tensor) -> torch.Tensor`: Kiszámolja a megfigyelt adatok és a predikciók közötti átlagos négyzetes hibát ($\mathcal{L}_{\textrm{data}}$).
@@ -114,7 +150,7 @@ _Megjegyzés: A későbbiek során, ha az algoritmust kiterjesztjük, a különb
         * `calc_monotonicity_loss(ds_dt: torch.Tensor) -> torch.Tensor`: Kiszámolja az aszimmetrikus ReLU-alapú büntetést a biológiailag lehetetlen rekesz-növekedésekre ($\mathcal{L}^{\textrm{mono}}$).
         * `calc_parameter_smoothness_loss(params: torch.Tensor) -> torch.Tensor`: Minimalizálja az egymást követő időpontokhoz tartozó $\Omega_t$ ODE paraméterek közötti ugrásokat ($\mathcal{L}_{\textrm{param}}$).
         * `calc_knowledge_distillation_loss(s_t: torch.Tensor, s_t_F: torch.Tensor) -> torch.Tensor`: Kiszámolja a két modul (Time és Feature) állapotkimenetei közötti különbséget a tudástranszferhez ($\mathcal{L}_{\textrm{KD}}^{\textrm{target}}$).
-        * `calculate_total_loss(phase: int, states_dict: dict) -> torch.Tensor`: Ez a központi metódus. Paraméterként megkapja az aktuális optimalizációs fázis azonosítóját (1, 2, 3 vagy 4), és a hálózatok által visszaadott állapotokat, deriváltakat. A fázisnak megfelelően meghívja a fenti specifikus loss-számító függvényeket, majd a súlyaikkal beszorozva összegzi őket, visszaadva az optimalizálónak a végső skalár `total_loss` értéket.
+        * `forward(phase_context: PhaseContext, states_dict: dict) -> torch.Tensor`: A megkapott `PhaseContext` alapján dönti el, mely veszteségkomponenseket kell súlyozva összeadni, és visszatér a végső skalár értékkel.
 
 ### 4. Tanítás (`training` mappa)
 
@@ -124,28 +160,40 @@ Ez az osztály fogja össze az autograd-ot igénylő bonyolult számításokat.
     * `forward_gradient_feature(X: torch.Tensor, t: torch.Tensor)`: Lefuttatja a `FeatureModule`-t és `OutputModule`-t, kiszámolja a $\frac{d\mathbf{s}_t^F}{d\mathbf{e}_t^F}$ Jacobi-mátrixot autograd-dal, majd elvégzi a szorzást (láncszabály) a `forward_time_and_ode` által eltárolt $\frac{d\mathbf{e}_t}{dt}$ tenzorral.
 
 * `BasePhaseOptimizer` (absztrakt ősosztály):
-    * `prepare_network_states(modules: dict)`: Absztrakt metódus. Ennek feladata lefagyasztani és "kiolvasztani" a megfelelő hálózatokat az adott fázis szabályai szerint.
-    * `step(data: dict) -> float`: Futtatja a fázis specifikus forward pass-okat, kiszámítja az aktív loss-okat, majd végrehajtja az `optimizer.step()` hívást.
+    * `prepare_network_states(context: PhaseContext)`: Absztrakt metódus. Ennek feladata lefagyasztani és "kiolvasztani" a megfelelő hálózatokat az átadott "szabályok" szerint.
+    * `step(context: PhaseContext) -> float`: Futtatja a fázisspecifikus forward pass-okat, kiszámítja az aktív loss-okat, majd végrehajtja az `optimizer.step()` hívást.
 
-* *Fázis Optimalizálók* (`PhaseOneOptimizer`, `PhaseTwoOptimizer`, `PhaseThreeOptimizer`, `PhaseFOurOptimizer`):
-    * A `BasePhaseOptimizer` ősosztályból származnak. Például a `Phase4Optimizer.prepare_network_states()` metódusa lefuttatja a `freeze_parameters()`-t a `TimeModule`-on és `FeatureModule`-on, és csak az `OutputModule` (valamint az ODE paraméterek) paramétereit tartja aktívan. A `step()` metódusa meghívja az `EINNForwardEngine.forward_gradient_feature()`-t.
+* *Fázis Optimalizálók* (`PhaseOneOptimizer`, `PhaseTwoOptimizer`, `PhaseThreeOptimizer`, `PhaseFourOptimizer`):
+    * A `BasePhaseOptimizer` ősosztályból származnak. Például a `PhaseFourOptimizer.prepare_network_states()` metódusa lefuttatja a `freeze_parameters()`-t a `TimeModule`-on és `FeatureModule`-on, és csak az `OutputModule` (valamint az ODE paraméterek) paramétereit tartja aktívan. A `step()` metódusa meghívja az `EINNForwardEngine.forward_gradient_feature()`-t.
 
 * `EINNTrainer`:
     * `setup_optimizers()`: Inicializálja a 4 darab PyTorch Adam optimalizálót a fázisokhoz.
-    * `train()`: Ciklusonként meghívja a négy `PhaseOptimizer` `step()` metódusát a megadott epoch számnak megfelelően, biztosítva a fázisok sorendjét.
+    * `train(dataset: EINNDataset, config: EINNConfig)`: Ciklusonként meghívja a négy `PhaseOptimizer` `step()` metódusát a megadott epoch számnak megfelelően, biztosítva a fázisok sorendjét.
 
-### 5. Előrejelzés és adatelőkészítés (`inference`, `data`, `core` mappák)
+### 5. Előrejelzés és adatelőkészítés (`inference`, `data` mappák)
 
 * `InferenceEngine` (`inference` mappa):
     * `predict(X: torch.Tensor, future_t: torch.Tensor) -> torch.Tensor`: Átállítja a hálózatokat `eval()` módba. Meghívja a `FeatureModule.forward()` és `OutputModule.forward()` metódusokat a megfigyelt adat és a jövőbeli időlépések alapján. Bemenet: $\mathcal{X}$, jövőbeli $t$. Kimenet: $\mathbf{s}_{future}^F$.
+
+* `DataDownloader`: Technikai osztály, amely felelős a nyers (szintetikus vagy valós) adathalmazok letöltéséért, fájlból való beolvasásáért és alapszintű ellenőrzéséért.
+* `EINNDataset` (öröklődik a `torch.utils.data.Dataset`-ből): Lehetővé teszi az adatok kompatibilitását a PyTorch `DataLoader` architektúrájával. Alapértelmezett esetben a teljes idősort egyetlen batchként adja vissza, de felépítése támogatja a csúszóablakos (sliding window) megközelítést is.
 
 * `DataPreprocessor` (`data` mappa):
     * `scale_data(X: torch.Tensor, y: torch.Tensor)`: Elvégzi a Z-score skálázást(, és eltárolja a skálázó paramétereket ($\mu, \sigma$)).
     * `inverse_scale_predictions(s_future: torch.Tensor) -> torch.Tensor`: Visszaalakítja a előrejelzett normalizált eredményeket eredeti darabszámokra.
 
-* `EINNRunner` (`core` mappa):
+* `EINNRunner`:
     * `run()`: 
-        1. Példányosítja a `DataPreprocessor`-t és előkészíti az adatokat.
-        2. Példányosítja a `EINNBuilder`-t, ami létrehozza a modulokat.
-        3. Példányosítja az `EINNTrainer`-t és elindítja a 4 fázisú tanítást.
-        4. A tanítás végén példányosítja az `InferenceEngine`-t, és kigenerálja a jövőbeli "inverz-skálázott" eredményeket.
+        1. Példányosítja a `DataDownloader`-t (nyers adat megszerzése)
+        2. Példányosítja a `DataPreprocessor`-t és előkészíti az adatokat.
+        3. Példányosítja az `EINNDataset`-et (Pytorch adatstruktúra előkészítése).
+        4. Példányosítja az `EINNBuilder`-t, ami létrehozza a modulokat.
+        5. Példányosítja az `EINNTrainer`-t és lefuttatja a 4 fázisú tanítást.
+        6. Példányosítja az `InferenceEngine`-t a jövőbeli becslésekhez.
+        7. Meghívja a TrainingPostProcessor-t az eredmények aggregálására és lementésére.
+
+* `TrainingPostProcessor`: 
+    * Az `EINNRunner` hívja meg a teljes négyfázisú tanítás végén, valamint az `InferenceEngine` lefutása után. (Igény esetén az epochok végén is hívható köztes logolásra).
+    * Két fő feladata van:
+        1. Adat aggregálása: Megkapja a tanítás során feltöltött `TrainingMetrics` dataclass-t és az inverz-skálázott előrejelzéseket, majd ezeket pl. Pandas DataFrame-ekké alakítja.
+        2. Mentés: Lementi a tanított hálózatok súlyait, az előrejelzett idősorokat és a hiperparamétereket tartalmazó `EINNConfig` állapotát.
