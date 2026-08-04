@@ -112,25 +112,33 @@ Minden neurális modul ősosztálya.
     * `set_train_mode()` / `set_eval_mode()`: A PyTorch beépített `train()` és `eval()` metódusainak absztrakciója.
 
 * `TimeModule` (öröklődik a `BaseNeuralNetwork`-ből)
-    * `apply_fourier_mapping(t: torch.Tensor) -> torch.Tensor`: Elvégzi az idővektor spektrális kiterjesztését a rögzített Gauss mátrixszal. Bemenet: $t$, Kimenet: $\Gamma(t)$.
-    * `forward(t: torch.Tensor) -> torch.Tensor`: A hálózat fő forward ága. Futtatja a Fourier mappinget, majd átengedi az MLP rétegeken. Kimenet: $\mathbf{e}_t$.
+    * `apply_fourier_mapping(t: torch.Tensor) -> torch.Tensor`: Elvégzi az idővektor spektrális kiterjesztését a rögzített Gauss mátrixszal.
+        * Bemenet: $t$,
+        * Kimenet: $\Gamma(t)$.
+    * `forward(t: torch.Tensor) -> torch.Tensor`: A hálózat fő forward ága. Futtatja a Fourier mappinget, majd átengedi az MLP rétegeken. 
+        * Kimenet: $\mathbf{e}_t$.
 
 * `FeatureModule` (öröklődik a `BaseNeuralNetwork`-ből):
-    * `encode(X: torch.Tensor) -> torch.Tensor`: A GRU és Attention rétegek futtatása. Kimenet: $\mathbf{h}$ kontextusvektor.
-    * `decode(h: torch.Tensor, t: torch.Tensor) -> torch.Tensor`: A Decoder GRU futtatása a kontextusból indulva az adott időlépésekre. Kimenet: $\mathbf{e}\_t^F$.
+    * `encode(X: torch.Tensor) -> torch.Tensor`: A GRU és Attention rétegek futtatása. 
+        * Kimenet: $\mathbf{h}$ kontextusvektor.
+    * `decode(h: torch.Tensor, t: torch.Tensor) -> torch.Tensor`: A Decoder GRU futtatása a kontextusból indulva az adott időlépésekre. 
+        * Kimenet: $\mathbf{e}\_t^F$.
     * `forward(X: torch.Tensor, t: torch.Tensor) -> torch.Tensor`: Futtatja az `encode`-ot, majd a `decode`-ot.
 
 * `OutputModule` (öröklődik a `BaseNeuralNetwork`-ből):
-    * `forward(e: torch.Tensor) -> torch.Tensor`: A beágyazást (akár $\mathbf{e}\_t$, akár $\mathbf{e}\_t^F$) átengedi a megosztott MLP rétegeken. Kimenet: $\mathbf{s}\_t$ (vagy $\mathbf{s}\_t^F$).
+    * `forward(e: torch.Tensor) -> torch.Tensor`: A beágyazást (akár $\mathbf{e}\_t$, akár $\mathbf{e}\_t^F$) átengedi a megosztott MLP rétegeken. 
+        * Kimenet: $\mathbf{s}\_t$ (vagy $\mathbf{s}\_t^F$).
 
 * `EINNBuilder`: (Ennek az osztálynak a feladata az összes tanulható paraméterrel rendelkező objektum létrehozása)
-    * `build_einn(config: EINNConfig) -> dict`: Példányosítja a neurális hálózatok osztályait (`TimeModule`, `FeatureModule` és `OutputModule`) és az ODE modelleket (pl. `SEIRMModel`) a konfiguráció alapján, majd visszatér velük egy dictionary-ben. 
+    * `build_einn(config: EINNConfig) -> dict`: Példányosítja a neurális hálózatok osztályait (`TimeModule`, `FeatureModule` és `OutputModule`) és az ODE modelleket (pl. `SEIRMModel`) a konfiguráció alapján
+        * Kimenet: modulokat tartalmazó dictionary 
 
 
 ### 2. ODE (`ode` mappa)
 
 * `BaseODEModel` (absztrakt ősosztály):
-    * `get_derivatives(states: torch.Tensor, params: torch.Tensor) -> ODESolution`: Absztrakt metódus az ODE deriváltak számítására. Visszatérési értéke egy `ODESolution` dataclass.
+    * `get_derivatives(states: torch.Tensor, params: torch.Tensor) -> ODESolution`: Absztrakt metódus az ODE deriváltak számítására.
+        * Kimenet: egy `ODESolution` dataclass
 
 * `SEIRMModel` (öröklődik a `BaseODEModel`-ből):
     * `bound_parameters(raw_params: torch.Tensor) -> torch.Tensor`: Paraméterek korlátozása [tanh trükkel](https://github.com/epi-data-driven-projects/einn_latent_space_analysis/wiki/EINN#tanh-tr%C3%BCkk), hogy a [0,1] tartományban maradjanak.
@@ -150,7 +158,8 @@ _Megjegyzés: A későbbiek során, ha az algoritmust kiterjesztjük, a különb
         * `calc_monotonicity_loss(ds_dt: torch.Tensor) -> torch.Tensor`: Kiszámolja az aszimmetrikus ReLU-alapú büntetést a biológiailag lehetetlen rekesz-növekedésekre ($\mathcal{L}^{\textrm{mono}}$).
         * `calc_parameter_smoothness_loss(params: torch.Tensor) -> torch.Tensor`: Minimalizálja az egymást követő időpontokhoz tartozó $\Omega_t$ ODE paraméterek közötti ugrásokat ($\mathcal{L}_{\textrm{param}}$).
         * `calc_knowledge_distillation_loss(s_t: torch.Tensor, s_t_F: torch.Tensor) -> torch.Tensor`: Kiszámolja a két modul (Time és Feature) állapotkimenetei közötti különbséget a tudástranszferhez ($\mathcal{L}_{\textrm{KD}}^{\textrm{target}}$).
-        * `forward(phase_context: PhaseContext, states_dict: dict) -> torch.Tensor`: A megkapott `PhaseContext` alapján dönti el, mely veszteségkomponenseket kell súlyozva összeadni, és visszatér a végső skalár értékkel.
+        * `forward(phase_context: PhaseContext, states_dict: dict) -> torch.Tensor`: A megkapott `PhaseContext` alapján dönti el, mely veszteségkomponenseket kell súlyozva összeadni
+            * Kimenet: teljes veszteség (`float`)
 
 ### 4. Tanítás (`training` mappa)
 
@@ -173,7 +182,8 @@ Ez az osztály fogja össze az autograd-ot igénylő bonyolult számításokat.
 ### 5. Előrejelzés és adatelőkészítés (`inference`, `data` mappák)
 
 * `InferenceEngine` (`inference` mappa):
-    * `predict(X: torch.Tensor, future_t: torch.Tensor) -> torch.Tensor`: Átállítja a hálózatokat `eval()` módba. Meghívja a `FeatureModule.forward()` és `OutputModule.forward()` metódusokat a megfigyelt adat és a jövőbeli időlépések alapján. Bemenet: $\mathcal{X}$, jövőbeli $t$. Kimenet: $\mathbf{s}_{future}^F$.
+    * `predict(X: torch.Tensor, future_t: torch.Tensor) -> torch.Tensor`: Átállítja a hálózatokat `eval()` módba. Meghívja a `FeatureModule.forward()` és `OutputModule.forward()` metódusokat a megfigyelt adat és a jövőbeli időlépések alapján. Bemenet: $\mathcal{X}$, jövőbeli $t$. 
+        * Kimenet: $\mathbf{s}_{future}^F$.
 
 * `DataDownloader`: Technikai osztály, amely felelős a nyers (szintetikus vagy valós) adathalmazok letöltéséért, fájlból való beolvasásáért és alapszintű ellenőrzéséért.
 * `EINNDataset` (öröklődik a `torch.utils.data.Dataset`-ből): Lehetővé teszi az adatok kompatibilitását a PyTorch `DataLoader` architektúrájával. Alapértelmezett esetben a teljes idősort egyetlen batchként adja vissza, de felépítése támogatja a csúszóablakos (sliding window) megközelítést is.
