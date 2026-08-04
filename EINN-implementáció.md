@@ -150,8 +150,8 @@ _Megjegyzés: A későbbiek során, ha az algoritmust kiterjesztjük, a különb
 
 ### 3. Veszteségfüggvények (`loss` mappa)
 * `EINNLoss` (öröklődik a `torch.nn.Module`-ból):
-    * **Attribútumok (Állapot):** Inicializáláskor (`__init__`) eltárolja a `config` dictionary-ből a veszteségfüggvények súlyait (`loss_weights`), megkapja a referenciát az ODE modellre (`SEIRMModel`), valamint az inverz transzformációhoz szükséges skálázó objektumokat (`scalers`).
-    * **Metódusok:**
+    * Attribútumok: Inicializáláskor `(__init__(config: EINNConfig, ode_model: BaseODEModel, scalers: dict))` megkapja a teljes konfigurációs objektumot.
+    * Metódusok:
         * `calc_data_loss(states: torch.Tensor, targets: torch.Tensor) -> torch.Tensor`: Kiszámolja a megfigyelt adatok és a predikciók közötti átlagos négyzetes hibát ($\mathcal{L}_{\textrm{data}}$).
         * `calc_aux_loss(states: torch.Tensor, aux_targets: torch.Tensor) -> torch.Tensor`: Kiszámolja a segédveszteséget az analitikus/numerikus ODE megoldáshoz viszonyítva ($\mathcal{L}_{\textrm{aux}}$).
         * `calc_ode_loss(ds_dt: torch.Tensor, states: torch.Tensor, params: torch.Tensor) -> torch.Tensor`: Kiszámolja a neurális hálózat deriváltja és az elméleti SEIRM derivált közötti eltérést ($\mathcal{L}_{\textrm{ODE}}$). Bemenetként a hálózat állapotait és az ODE paramétereket várja.
@@ -159,12 +159,13 @@ _Megjegyzés: A későbbiek során, ha az algoritmust kiterjesztjük, a különb
         * `calc_parameter_smoothness_loss(params: torch.Tensor) -> torch.Tensor`: Minimalizálja az egymást követő időpontokhoz tartozó $\Omega_t$ ODE paraméterek közötti ugrásokat ($\mathcal{L}_{\textrm{param}}$).
         * `calc_knowledge_distillation_loss(s_t: torch.Tensor, s_t_F: torch.Tensor) -> torch.Tensor`: Kiszámolja a két modul (Time és Feature) állapotkimenetei közötti különbséget a tudástranszferhez ($\mathcal{L}_{\textrm{KD}}^{\textrm{target}}$).
         * `forward(phase_context: PhaseContext, states_dict: dict) -> torch.Tensor`: A megkapott `PhaseContext` alapján dönti el, mely veszteségkomponenseket kell súlyozva összeadni
-            * Kimenet: teljes veszteség (`float`)
+            * Kimenet: teljes veszteség (skalár)
 
 ### 4. Tanítás (`training` mappa)
 
 * `EINNForwardEngine`:
 Ez az osztály fogja össze az autograd-ot igénylő bonyolult számításokat.
+    * Attribútumok: Inicializáláskor megkapja és eltárolja a `models` dictionary-t, hogy hívni tudja a hálózatok `forward` metódusait.
     * `forward_time_and_ode(t: torch.Tensor)`: Bekapcsolja a `requires_grad=True` flag-et a $t$-n, lefutatja a `TimeModule`-t és az `OutputModule`-t, majd az `autograd` segítségével kiszámolja a $\frac{d\mathbf{s}_t}{dt}$ és $\frac{d\mathbf{e}_t}{dt}$ értékeket.
     * `forward_gradient_feature(X: torch.Tensor, t: torch.Tensor)`: Lefuttatja a `FeatureModule`-t és `OutputModule`-t, kiszámolja a $\frac{d\mathbf{s}_t^F}{d\mathbf{e}_t^F}$ Jacobi-mátrixot autograd-dal, majd elvégzi a szorzást (láncszabály) a `forward_time_and_ode` által eltárolt $\frac{d\mathbf{e}_t}{dt}$ tenzorral.
 
@@ -176,34 +177,36 @@ Ez az osztály fogja össze az autograd-ot igénylő bonyolult számításokat.
     * A `BasePhaseOptimizer` ősosztályból származnak. Például a `PhaseFourOptimizer.prepare_network_states()` metódusa lefuttatja a `freeze_parameters()`-t a `TimeModule`-on és `FeatureModule`-on, és csak az `OutputModule` (valamint az ODE paraméterek) paramétereit tartja aktívan. A `step()` metódusa meghívja az `EINNForwardEngine.forward_gradient_feature()`-t.
 
 * `EINNTrainer`:
-    * `setup_optimizers()`: Inicializálja a 4 darab PyTorch Adam optimalizálót a fázisokhoz.
-    * `train(dataset: EINNDataset, config: EINNConfig)`: Ciklusonként meghívja a négy `PhaseOptimizer` `step()` metódusát a megadott epoch számnak megfelelően, biztosítva a fázisok sorendjét.
+    * `__init__(models: dict, scalers: object, config: EINNConfig)`: Eltárolja a modelleket, majd ezekből példányosítja az EINNForwardEngine-t, az EINNLoss-t és a fázisoptimalizálókat.
+    * `setup_optimizers()`: Inicializálja a 4 darab PyTorch Adam optimalizálót, rácsatlakoztatva őket a megfelelő modellek tanulható paramétereire.
+    * `train(dataset: EINNDataset, config: EINNConfig)`: Ciklusonként meghívja a négy `PhaseOptimizer` `step()` metódusát a megadott epoch számnak megfelelően, biztosítva a fázisok sorendjét. Minden iterációban ő állítja össze az adatokat tartalmazó `PhaseContext` objektumot, és adja át a megfelelő fázis `step()` metódusának.
 
 ### 5. Előrejelzés és adatelőkészítés (`inference`, `data` mappák)
 
 * `InferenceEngine` (`inference` mappa):
+    * Attribútumok: Inicializáláskor megkapja a betanított `models` dictionary-t, hogy hozzáférjen a `FeatureModule`-hoz és az `OutputModule`-hoz.
     * `predict(X: torch.Tensor, future_t: torch.Tensor) -> torch.Tensor`: Átállítja a hálózatokat `eval()` módba. Meghívja a `FeatureModule.forward()` és `OutputModule.forward()` metódusokat a megfigyelt adat és a jövőbeli időlépések alapján. Bemenet: $\mathcal{X}$, jövőbeli $t$. 
         * Kimenet: $\mathbf{s}_{future}^F$.
 
-* `DataDownloader`: Technikai osztály, amely felelős a nyers (szintetikus vagy valós) adathalmazok letöltéséért, fájlból való beolvasásáért és alapszintű ellenőrzéséért.
-* `EINNDataset` (öröklődik a `torch.utils.data.Dataset`-ből): Lehetővé teszi az adatok kompatibilitását a PyTorch `DataLoader` architektúrájával. Alapértelmezett esetben a teljes idősort egyetlen batchként adja vissza, de felépítése támogatja a csúszóablakos (sliding window) megközelítést is.
+* `DataDownloader` (`data` mappa): Technikai osztály, amely felelős a nyers (szintetikus vagy valós) adathalmazok letöltéséért, fájlból való beolvasásáért és alapszintű ellenőrzéséért.
+* `EINNDataset` (öröklődik a `torch.utils.data.Dataset`-ből) (`data` mappa): Lehetővé teszi az adatok kompatibilitását a PyTorch `DataLoader` architektúrájával. Alapértelmezett esetben a teljes idősort egyetlen batchként adja vissza, de felépítése támogatja a csúszóablakos (sliding window) megközelítést is.
 
 * `DataPreprocessor` (`data` mappa):
-    * `scale_data(X: torch.Tensor, y: torch.Tensor)`: Elvégzi a Z-score skálázást(, és eltárolja a skálázó paramétereket ($\mu, \sigma$)).
-    * `inverse_scale_predictions(s_future: torch.Tensor) -> torch.Tensor`: Visszaalakítja a előrejelzett normalizált eredményeket eredeti darabszámokra.
+    * `scale_data(X: torch.Tensor, y: torch.Tensor, t: torch.Tensor)`: Elvégzi a Z-score skálázást az idősor(ok)on, az időt pedig $[0, 1]$ intervallumba skálázza (és eltárolja a paramétereket)
+    * `inverse_scale_predictions(s_future: torch.Tensor) -> torch.Tensor`: Visszaalakítja az előrejelzett normalizált eredményeket eredeti darabszámokra.
+    * `generate_aux_targets(t: torch.Tensor, ode_model: BaseODEModel) -> torch.Tensor`: Legenerálja a kezdeti mankóként szolgáló ideális ODE trajektóriát.
 
 * `EINNRunner`:
     * `run()`: 
-        1. Példányosítja a `DataDownloader`-t (nyers adat megszerzése)
-        2. Példányosítja a `DataPreprocessor`-t és előkészíti az adatokat.
-        3. Példányosítja az `EINNDataset`-et (Pytorch adatstruktúra előkészítése).
-        4. Példányosítja az `EINNBuilder`-t, ami létrehozza a modulokat.
-        5. Példányosítja az `EINNTrainer`-t és lefuttatja a 4 fázisú tanítást.
+        1. Példányosítja a `DataDownloader`-t (nyers adat megszerzése).
+        2. Példányosítja az `EINNBuilder`-t, ami a `config` alapján létrehozza a modelleket (beleértve az ODE modellt is).
+        3. Példányosítja a `DataPreprocessor`-t, skálázza a nyers adatokat, és az ODE modell átadásával legenerálja az aux targeteket (ideális trajektóriák).
+        4. Példányosítja az `EINNDataset`-et a már teljesen előkészített adatokkal.
+        5. Példányosítja az `EINNTrainer`-t (átadva neki a modelleket és a scalereket) és lefuttatja a 4 fázisú tanítást.
         6. Példányosítja az `InferenceEngine`-t a jövőbeli becslésekhez.
-        7. Meghívja a TrainingPostProcessor-t az eredmények aggregálására és lementésére.
+        7. Meghívja a `TrainingPostProcessor`-t az eredmények aggregálására és lementésére.
 
 * `TrainingPostProcessor`: 
-    * Az `EINNRunner` hívja meg a teljes négyfázisú tanítás végén, valamint az `InferenceEngine` lefutása után. (Igény esetén az epochok végén is hívható köztes logolásra).
     * Két fő feladata van:
         1. Adat aggregálása: Megkapja a tanítás során feltöltött `TrainingMetrics` dataclass-t és az inverz-skálázott előrejelzéseket, majd ezeket pl. Pandas DataFrame-ekké alakítja.
         2. Mentés: Lementi a tanított hálózatok súlyait, az előrejelzett idősorokat és a hiperparamétereket tartalmazó `EINNConfig` állapotát.
