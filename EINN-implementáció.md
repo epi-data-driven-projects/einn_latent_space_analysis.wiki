@@ -211,14 +211,15 @@ Ez az osztály fogja össze az autograd-ot igénylő bonyolult számításokat.
 
 * `InferenceEngine` (`inference` mappa):
     * Attribútumok: Inicializáláskor megkapja a betanított `models` dictionary-t, hogy hozzáférjen a `FeatureModule`-hoz és az `OutputModule`-hoz.
-    * `predict(X: torch.Tensor, future_t: torch.Tensor) -> torch.Tensor`: Átállítja a hálózatokat `eval()` módba. Meghívja a `FeatureModule.forward()` és `OutputModule.forward()` metódusokat a megfigyelt adat és a jövőbeli időlépések alapján. Bemenet: $\mathcal{X}$, jövőbeli $t$. 
+    * `predict(X: torch.Tensor, future_t: torch.Tensor) -> torch.Tensor`: Átállítja a hálózatokat `eval()` módba. Meghívja a `FeatureModule.forward()` és `OutputModule.forward()` metódusokat a megfigyelt adat és a jövőbeli időlépések alapján. 
+        * Bemenet: $\mathcal{X}$, jövőbeli $t$. 
         * Kimenet: $\mathbf{s}_{future}^F$.
 
 * `DataDownloader` (`data` mappa): Technikai osztály, amely felelős a nyers (szintetikus vagy valós) adathalmazok letöltéséért, fájlból való beolvasásáért és alapszintű ellenőrzéséért.
-* `EINNDataset` (öröklődik a `torch.utils.data.Dataset`-ből) (`data` mappa): Lehetővé teszi az adatok kompatibilitását a PyTorch `DataLoader` architektúrájával. Alapértelmezett esetben a teljes idősort egyetlen batchként adja vissza, de felépítése támogatja a csúszóablakos (sliding window) megközelítést is.
+* `EINNDataset` (öröklődik a `torch.utils.data.Dataset`-ből) (`data` mappa): A `DataLoader` által használt adatosztály, mely támogatja a csúszóablakos (sliding window) batching-et, és már a példányosításkor leválasztja a tenzorokat a gradiens gráfról (`detach()`).
 
 * `DataPreprocessor` (`data` mappa):
-    * `scale_data(X: torch.Tensor, y: torch.Tensor, t: torch.Tensor)`: Elvégzi a Z-score skálázást az idősor(ok)on, az időt pedig $[0, 1]$ intervallumba skálázza (és eltárolja a paramétereket)
+    * `scale_data(X: torch.Tensor, y: torch.Tensor, t: torch.Tensor)`: Elvégzi a Z-score skálázást az idősor(ok)on, az időt pedig $[0, 1]$ intervallumba skálázza és GPU-ra mozgatja a tenzorokat (és eltárolja a paramétereket)
     * `inverse_scale_predictions(s_future: torch.Tensor) -> torch.Tensor`: Visszaalakítja az előrejelzett normalizált eredményeket eredeti darabszámokra.
     * `generate_aux_targets(t: torch.Tensor, ode_model: BaseODEModel) -> torch.Tensor`: Legenerálja a kezdeti mankóként szolgáló ideális ODE trajektóriát.
 
