@@ -18,10 +18,11 @@ Segítség az ábrához:
     * `model`:
         * base_neural_network.py
         * time_module.py
+        * feature_module_encoder.py
+        * feature_module_decoder.py
         * feature_module.py
         * output_module.py
         * einn_builder.py
-        * transformer_attn.py
         * `interface`:
             * einn_models.py
             * network_outputs.py
@@ -52,6 +53,8 @@ Segítség az ábrához:
 * README.md
 
 ## Az EINN algoritmus legfontosabb paraméterei
+
+**A dokumentáció maradék része még frissítésre vár**
 
 Bemeneti adatok:
 
