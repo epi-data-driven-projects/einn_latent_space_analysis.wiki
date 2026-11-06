@@ -1,11 +1,13 @@
 ## Procrustes
 
+[Forrás](https://docs.scipy.org/doc/scipy/reference/generated/scipy.spatial.procrustes.html#id2)
+
 Legyenek $A, B \in \mathbb{R}^{N\times M}$ mátrixok. Ezeknek hasonlóságát a _Procrustes módszerrel_ az alábbiak alapján számoljuk ki:
 
 1. Eltoljuk mindkét mátrixot az origóba: kiszámoljuk a mátrixok oszlopainak átlagát, és ezt az átlagot kivonjuk az adott oszlop minden eleméből. Ezt az $A$ és a $B$ mátrix esetén is elvégezzük.
 2. Skálázzuk az eltolt mátrixokat: kiszámoljuk mindkét mátrix Frobenius-normáját és elosztjuk a mátrixot a kapott normával
 3. Megoldjuk az ún. "ortogonális Procrustes problémát" (lásd lentebb), így kapunk egy ortogonális $R \in \mathbb{R}^{M \times M}$ mátrixot és egy $s$ konstanst a skálázásra.
-4. Megszorozzuk az $A$ mátrixot az $R^{\intercal}$ mátrixszal és az eredményt felszorozzuk $s$-el. Ezzel megkapjuk a transzformált $A'$ mátrixot (amely már optimálisan illeszkedik $B$-re).
+4. Megszorozzuk az $A$ mátrixot az $R$ mátrixszal és az eredményt felszorozzuk $s$-el. Ezzel megkapjuk a transzformált $A'$ mátrixot (amely már optimálisan illeszkedik $B$-re).
 5. Kiszámoljuk az $A'$ és $B$ mátrixok eltérését (például a különbségük Frobenius-normáját), ami megadja a _Procrustes-távolságot_. 
 
 ### Az ortogonális Procrustes probléma és megoldása
