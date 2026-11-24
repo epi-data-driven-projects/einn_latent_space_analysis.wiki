@@ -36,7 +36,7 @@ Definiáljuk a keretrendszert alkotó neurális hálózatok felépítését.
     *   A Decoder egy egyrétegű, kétirányú GRU hálózat, amely a $h$ kontextusvektort inicializálási állapotként (hidden state) használva állítja elő a saját látens beágyazását. A Decoder kimenetén lineáris rétegek és $\tanh$ aktivációk formálják a végső 20 dimenziós reprezentációt ($\mathbf{e}_t^F$).
     * Leképezés: $f\_{\textrm{feat}}: \mathbb{R}^{B \times N \times d_x} \times \mathbb{R}^{B \times N \times 1} \rightarrow \mathbb{R}^{B \times N \times 20}$
 
-<img alt="image" src="https://github.com/user-attachments/assets/71f2e376-18c8-46ec-9858-f02e03d7e19c" />
+<img alt="einn_feature_module" src="https://github.com/user-attachments/assets/8ea2cde1-c1ed-41ab-8081-0db8d6788650" />
 
 3.  *Output Modul* ($g\_{\textrm{out}}$): Egy közös, megosztott súlyú MLP neurális hálózat, amely összeköti a fenti két modult az ODE állapotokkal. Ez négy előrecsatolt (feedforward) lineáris réteget tartalmaz, amely a 20 dimenziós bemenetet fokozatosan 40, majd a végén az $d_s$ (5) dimenziós állapottérre képezi le ($s_t$), a köztes lépéseknél $\tanh$ aktivációs függvényeket használva. 
 
